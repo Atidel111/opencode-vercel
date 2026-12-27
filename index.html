@@ -1,0 +1,103 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OpenCode على Vercel — مركز تحكم GitHub والأدوات</title>
+<style>
+:root{--bg:#0d1117;--card:#161b22;--line:#30363d;--txt:#e6edf3;--mut:#8b949e;--acc:#2f81f7;--grn:#3fb950}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--txt)}
+header{padding:20px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+h1{margin:0;font-size:22px}.badge{background:#1f6feb33;color:#79b8ff;padding:3px 10px;border-radius:99px;font-size:12px}
+main{max-width:1200px;margin:auto;padding:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:16px}
+section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+h2{margin:0 0 12px;font-size:16px}input,textarea,select{width:100%;background:#0d1117;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px;margin:5px 0;font-family:inherit}
+textarea{min-height:110px;direction:ltr;text-align:left;font-family:ui-monospace,monospace;font-size:13px}
+button{background:var(--acc);color:#fff;border:0;border-radius:8px;padding:9px 14px;cursor:pointer;margin:4px 2px}
+button.ghost{background:#21262d;border:1px solid var(--line);color:var(--txt)}
+pre{background:#0d1117;border:1px solid var(--line);border-radius:8px;padding:10px;overflow:auto;max-height:260px;direction:ltr;text-align:left;font-size:12px;white-space:pre-wrap}
+.repo{padding:8px;border-bottom:1px solid var(--line);cursor:pointer}.repo:hover{background:#1c2128}
+.repo small{color:var(--mut)}a{color:#79b8ff}.ok{color:var(--grn)}.mut{color:var(--mut);font-size:13px}
+</style></head><body>
+<header><h1>⚡ OpenCode × Vercel × GitHub</h1><span class="badge">مجاني بالكامل — Hobby</span>
+<span id="health" class="mut">جارٍ فحص الاتصال…</span></header>
+<main>
+<section><h2>🐙 مستودعات GitHub</h2>
+<input id="ghUser" placeholder="اسم مستخدم GitHub (مثال: Atidel111)" value="Atidel111">
+<button onclick="loadRepos()">جلب المستودعات</button>
+<button class="ghost" onclick="loadMine()">مستودعاتي (بتوكن)</button>
+<div id="repos"></div></section>
+
+<section><h2>📁 متصفح ملفات المستودع</h2>
+<input id="repoPath" placeholder="owner/repo" value="Atidel111/social-pilot">
+<input id="filePath" placeholder="مسار ملف (اختياري)" value="README.md">
+<button onclick="loadFile()">قراءة الملف</button>
+<button class="ghost" onclick="loadTree()">شجرة الملفات</button>
+<pre id="fileOut">…</pre></section>
+
+<section><h2>🔍 بحث في الكود وIssues وPRs</h2>
+<input id="q" placeholder="كلمة البحث">
+<button onclick="ghSearch('code')">كود</button>
+<button class="ghost" onclick="ghSearch('issues')">Issues/PRs</button>
+<button class="ghost" onclick="ghSearch('repositories')">مستودعات</button>
+<pre id="searchOut">…</pre></section>
+
+<section><h2>🤖 مولّد إعداد OpenCode المجاني</h2>
+<select id="provider"><option value="opencode">OpenCode Zen (نماذج مجانية)</option>
+<option value="openrouter">OpenRouter (نماذج :free)</option>
+<option value="github">GitHub Models</option><option value="ollama">Ollama محلي</option></select>
+<button onclick="genConfig()">توليد opencode.json</button>
+<button class="ghost" onclick="copyOut('cfgOut')">نسخ</button>
+<pre id="cfgOut">…</pre></section>
+
+<section><h2>🧰 أدوات المطوّر</h2>
+<textarea id="toolIn" placeholder="الصق نصًا أو JSON هنا"></textarea>
+<button onclick="tool('json')">تنسيق JSON</button><button class="ghost" onclick="tool('b64e')">Base64 ترميز</button>
+<button class="ghost" onclick="tool('b64d')">فك Base64</button><button class="ghost" onclick="tool('hash')">SHA-256</button>
+<button class="ghost" onclick="tool('uuid')">UUID</button><button class="ghost" onclick="tool('jwt')">فك JWT</button>
+<button class="ghost" onclick="tool('slug')">Slug</button><button class="ghost" onclick="tool('count')">عدّ الكلمات</button>
+<pre id="toolOut">…</pre></section>
+
+<section><h2>✍️ محرر ومولّد برومبت للوكيل</h2>
+<textarea id="task" placeholder="اكتب مهمة برمجية… مثال: أضف صفحة تسجيل دخول مع اختبارات"></textarea>
+<button onclick="genPrompt()">توليد برومبت احترافي</button>
+<button class="ghost" onclick="copyOut('promptOut')">نسخ</button>
+<pre id="promptOut">…</pre></section>
+
+<section><h2>🚀 النشر والأوامر</h2>
+<pre>npm i -g opencode-ai        # تثبيت OpenCode
+opencode                    # تشغيل الوكيل في مستودعك
+opencode serve --port 4096  # خادم الويب المحلي
+vercel deploy --prod        # نشر هذا التطبيق مجانًا</pre>
+<p class="mut">ملاحظة صادقة: Vercel Hobby لا يشغّل خادم OpenCode دائمًا؛ هذا التطبيق مركز تحكم وأدوات GitHub، والوكيل نفسه يعمل محليًا أو في Sandbox مؤقت.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+async function api(path){const r=await fetch('/api/github?path='+encodeURIComponent(path));return r.json()}
+fetch('/api/health').then(r=>r.json()).then(d=>$('health').innerHTML='<span class="ok">● متصل</span> '+(d.githubToken?'بتوكن GitHub':'وضع عام'))
+.catch(()=>$('health').textContent='وضع محلي');
+async function loadRepos(){const u=$('ghUser').value.trim();const d=await api(`users/${u}/repos?per_page=50&sort=updated`);renderRepos(d)}
+async function loadMine(){renderRepos(await api('user/repos?per_page=50&sort=updated'))}
+function renderRepos(d){if(!Array.isArray(d)){$('repos').textContent=d.message||'خطأ';return}
+$('repos').innerHTML=d.map(r=>`<div class="repo" onclick="pick('${r.full_name}')"><b>${r.full_name}</b> ${r.private?'🔒':'🌐'}<br><small>${r.description||''} · ⭐${r.stargazers_count} · ${r.language||''}</small></div>`).join('')}
+function pick(n){$('repoPath').value=n;loadTree()}
+async function loadTree(){const d=await api(`repos/${$('repoPath').value}/git/trees/HEAD?recursive=1`);
+$('fileOut').textContent=d.tree?d.tree.slice(0,300).map(x=>x.path).join('\n'):(d.message||'خطأ')}
+async function loadFile(){const d=await api(`repos/${$('repoPath').value}/contents/${$('filePath').value}`);
+$('fileOut').textContent=d.content?atob(d.content.replace(/\n/g,'')):(d.message||'خطأ')}
+async function ghSearch(kind){const q=encodeURIComponent($('q').value);const d=await api(`search/${kind}?q=${q}&per_page=20`);
+$('searchOut').textContent=(d.items||[]).map(x=>x.full_name||x.title||x.name||x.path).join('\n')||d.message||'لا نتائج'}
+function genConfig(){const p=$('provider').value;const models={opencode:'opencode/big-pickle',openrouter:'openrouter/deepseek/deepseek-chat-v3-0324:free',github:'github/gpt-4o-mini',ollama:'ollama/llama3.1'};
+$('cfgOut').textContent=JSON.stringify({$schema:'https://opencode.ai/config.json',model:models[p],
+permission:{edit:'ask',bash:'ask'},mcp:{github:{type:'remote',url:'https://api.githubcopilot.com/mcp/',enabled:true}}},null,2)}
+async function tool(k){const v=$('toolIn').value;let o='';
+try{if(k==='json')o=JSON.stringify(JSON.parse(v),null,2);
+else if(k==='b64e')o=btoa(unescape(encodeURIComponent(v)));
+else if(k==='b64d')o=decodeURIComponent(escape(atob(v.trim())));
+else if(k==='uuid')o=crypto.randomUUID();
+else if(k==='slug')o=v.toLowerCase().trim().replace(/[^a-z0-9]+/g,'-');
+else if(k==='count')o=`كلمات: ${v.trim()?v.trim().split(/\s+/).length:0} · أحرف: ${v.length} · أسطر: ${v.split('\n').length}`;
+else if(k==='jwt')o=JSON.stringify(JSON.parse(atob(v.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))),null,2);
+else if(k==='hash'){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));
+o=[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}}catch(e){o='خطأ: '+e.message}
+$('toolOut').textContent=o}
+function genPrompt(){$('promptOut').textContent=`You are a senior coding agent. Task: ${$('task').value}\nRules: inspect the repo first, make the smallest correct change, add/update tests, run them, summarize files changed and risks. Ask before spending money, deleting data, or pushing.`}
+function copyOut(id){navigator.clipboard.writeText($(id).textContent)}
+</script></body></html>
